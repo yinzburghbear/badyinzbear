@@ -1,0 +1,52 @@
+# ATTRIBUTION
+# Uses APIs from TMDB (https://www.themoviedb.org/)
+
+name: TheMovieDB JSON
+
+groupByURL:
+  - action: scrapeJson
+    url:
+      - themoviedb.org
+    scraper: jsonMovieScraper
+    queryURL: "{url}"
+    queryURLReplace:
+      url:
+        - regex: '.+\/movie\/(\d+).+'
+          with: https://api.themoviedb.org/3/movie/$1?append_to_response=credits
+
+jsonScrapers:
+  jsonMovieScraper:
+    group:
+      Name: titlez
+      Director:
+        selector: credits.crew.#(job=="Director").name
+        concat: ", "
+      Duration:
+        selector: runtime
+        postProcess:
+          - javascript: |
+              // minutes to hours:minutes
+              const hours = Math.floor(value / 60)
+              const minutes = value % 60
+              return `${hours}:${minutes}`
+      Studio:
+        Name: production_companies.#.name
+      Date:
+        selector: release_date
+        postProcess:
+          - parseDate: 2006-01-02
+      Synopsis: overview
+      FrontImage:
+        selector: poster_path
+        postProcess:
+          - replace:
+              - regex: ^
+                with: https://image.tmdb.org/t/p/original
+
+# TODO: take these credentials from scraper settings once Stash supports them, see https://github.com/stashapp/stash/issues/4433
+driver:
+  headers:
+    - Key: User-Agent
+      Value: stash-scraper/1.0.0
+    - Key: Authorization
+      Value: Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI2N2M5YjAwMjdhNmRmNjkzMmZmZWI0OTE5MTdjY2YxZiIsIm5iZiI6MTczMDMwODQ1OS4xMTY5OTk5LCJzdWIiOiI2NzIyNjk2YTFkMGI1NzFiOGE1YzI4ZTQiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.QjnWT9T441c1f-60KOtwfHFnaneI-a9FzfKOIXw7UZ4
