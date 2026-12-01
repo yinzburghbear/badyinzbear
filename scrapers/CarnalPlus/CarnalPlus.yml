@@ -1,0 +1,262 @@
+name: Carnal+ / FTM+
+# Updated 12/1/2026
+# scrapes: American Muscle Hunks, BarebackPlus, Bound Twinks, Boy For Sale, Carnal+, Catholic Boys, Cum Dump Sluts, Dirty Boy Society, FTM Men, FTM+, Funsize Boys, Gaycest, Hung Fuckers, Jalif Studio, Jock Breeders, Jock Pussy, JockPack, Masonic Boys, Raw Fuck Boys, Scout Boys, Stag Homme, Transcest, Twink Loads, Twink Top, Twinks
+groupByURL:
+  - action: scrapeXPath
+    url:
+      - carnalplus.com/series/
+      - jockpack.com/series/
+      - ftmplus.com/series/
+    scraper: movieScraper
+sceneByURL:
+  # These studios have standalone scenes
+  - action: scrapeXPath
+    url:
+      - americanmusclehunks.com/videos/
+      - cumdumpsluts.com/videos
+      - dirtyboysociety.com/videos/
+      - ftmmen.com/videos/
+      - hungfuckers.com/videos/
+      - jalifstudio.com/videos/
+      - jockbreeders.com/videos/
+      - jockpussy.com/videos/
+      - staghomme.com/videos/
+      - twinks.com/videos/
+    scraper: sceneScraper
+  # These studios organize their scenes into series with chapters
+  # You can tell a studio belongs in this category
+  # if there's a "SERIES" link in the main navbar for their site
+  - action: scrapeXPath
+    url:
+      - boundtwinks.com/videos/
+      - boyforsale.com/videos/
+      - catholicboys.com/videos/
+      - funsizeboys.com/videos/
+      - gaycest.com/videos/
+      - masonicboys.com/videos/
+      - rawfuckboys.com/videos/
+      - scoutboys.com/videos/
+      - transcest.com/videos/
+      - twinkloads.com/videos/
+      - twinktop.com/videos/
+    scraper: chapterSceneScraper
+  # The network site has all scenes from the standalone sites
+  - action: scrapeXPath
+    url:
+      - barebackplus.com/videos/
+      - carnalplus.com/videos/
+      - ftmplus.com/videos/
+      - jockpack.com/videos/
+    scraper: networkScraper
+xPathScrapers:
+  sceneScraper:
+    common:
+      $scene: &sceneContainer //body/div[contains(@class, "mainContainer")]
+    scene:
+      Title: &title # Special handling for jockpack.com
+        selector: //meta[@property="og:title" and not(contains(@content, "World's Best Bareback Porn Network"))]/@content | //h2[contains(@class, "video-detail-h2")]
+        postProcess:
+          - replace:
+              - regex: \s*\|.*$
+                with:
+      Details: &details
+        selector: $scene//div[@class="full-txt"]//text()
+        concat: "\n\n"
+      Image: &image
+        selector: $scene//video/@poster | $scene//img[contains(@class, "hiddenImg")]/@src0_1x | $scene//img[contains(@class, "hiddenImg")]/@src | $scene//img[contains(@class, "hiddenImg")]/@data-src | $scene//img[contains(@class, "videoThumb") and contains(@class, "stdimage")]/@src
+        postProcess:
+          - replace:
+              - regex: -1x.*?\.jpg
+                with: -full.jpg
+              - regex: width=1500
+                with: width=9999
+      URLs: &url //link[@rel="canonical"]/@href
+      Date: &dateSubscraper
+        # We need to scrape the network site to get the date, but this scraper
+        # has to work for multiple networks so we can't hardcode the network site.
+        # Instead we fetch the network name from the shortcut icon and combine it
+        # with the canonical URL to construct the correct URL to scrape
+        # see https://regex101.com/r/QaZLIY/1 for an example
+        selector: //link[@rel="shortcut icon"]/@href | //link[@rel="canonical"]/@href
+        concat: __SEPARATOR__
+        postProcess:
+          - replace:
+              - regex: (?P<networkSite>.+\.com).*__SEPARATOR__.*(?P<path>\/videos.*).html
+                # We'd love to append `_vids` here but _ triggers the submatch in the regexp
+                # so we use the URL encoded version of an underscore instead: %5f
+                with: $networkSite$path%5fvids.html
+          - subScraper: //div[@class="releasedate"]
+          - replace:
+              &cleanDate # Remove the trailing "| Full length video : XX min YY sec" part
+              - regex: \s*\|.*
+                with:
+          - parseDate: January 02, 2006
+      Code: &studioCode
+        selector: //meta[@property="og:image"]/@content
+        postProcess:
+          - replace:
+              - regex: .*content\/([^\/]+).*
+                with: $1
+              # Some of these image URLs will not contain the studio code
+              # so we need to remove those manually here
+              - regex: ^https.*
+                with: ""
+      Studio: &studio
+        Name:
+          selector: //base/@href
+          postProcess:
+            - replace:
+                # https://regex101.com/r/JxFd9a/1
+                - regex: ^(?:https:\/\/[\w\.]*?)([^.]+)\.com.*$
+                  with: $1
+            - map: &studioMap
+                # The canonical list of studio names are based on what
+                # they are called on their respective network sites
+                americanmusclehunks: American Muscle Hunks
+                bangbangboys: Bang Bang Boys
+                baptistboys: Baptist Boys
+                betabetapi: BetaBetaPi
+                boundtwinks: Bound Twinks
+                boyforsale: Boy For Sale
+                carnaloriginals: Carnal+ Originals
+                catholicboys: Catholic Boys
+                cumdumpsluts: Cum Dump Sluts
+                dirtyboysociety: Dirty Boy Society
+                edwardjames: Edward James
+                ftmmen: FTM Men
+                funsizeboys: Funsize Boys
+                gaycest: Gaycest
+                hungfuckers: Hung Fuckers
+                jalifstudio: Jalif Studio
+                jasonsparkslive: JasonSparksLive
+                jockpussy: Jock Pussy
+                jockbreeders: Jock Breeders
+                masonicboys: Masonic Boys
+                rawfuckboys: Raw Fuck Boys
+                scoutboys: Scout Boys
+                staghomme: Stag Homme
+                studloads: StudLoads
+                teensandtwinks: Teens And Twinks
+                transcest: Transcest
+                twinks: Twinks
+                twinkloads: Twink Loads
+                twinktop: Twink Top
+        URLs: //base/@href
+      Tags: &tags
+        Name: $scene//div[@id="catMovie"]//text()
+      Performers: &performers
+        Name:
+          selector: $scene//div[contains(@class, "modelProfile")]//img/@alt
+          postProcess:
+            - replace:
+                - regex: ^(.*?)\s*/.*$
+                  with: $1
+
+  networkScraper:
+    common:
+      $scene: ((//div[contains(@class, "main")])[1]/div)[1]
+    scene:
+      Title: *title
+      Details:
+        selector: $scene//div[@class='textDescription']//p
+        concat: "\n\n"
+      Image: *image
+      Code:
+        selector: //script[contains(., "trailersource")]
+        postProcess:
+          - replace:
+              - regex: (?s).*\/(\w{3}\d{4})\/trailersource.*
+                with: $1
+              - regex: (?s)^\(function.*
+                with: ""
+      Date:
+        selector: $scene//div[@class="releasedate"]
+        postProcess:
+          - replace: *cleanDate
+          - parseDate: January 02, 2006
+
+      URLs:
+        # All scenes on network sites should be available from their subsites as well
+        # so we construct a valid link to the subsite both to encourage people
+        # to scrape from the canonical source as well as submitting both links to StashDB:
+        # the network site will list the duration, which is helpful when evaluating
+        # the submitted fingerprints for the scene
+        selector: //link[@rel="canonical"]/@href | //div[@class="title-updates-logo"]//a/@href
+        concat: __SEPARATOR__
+        postProcess:
+          - javascript: |
+              const [canonical, subsite] = value.split("__SEPARATOR__");
+              // jasonsparkslive.com only redirects back to the network site
+              if (!subsite || subsite.startsWith("jasonsparkslive")) return canonical;
+              const path = canonical.replace(/^.*?\/(videos\/.*)$/, "$1").replace("_vids", "");
+              return `https://${subsite.replace(/\/$/, "")}.com/${path},${canonical}`;
+        split: ","
+      Tags:
+        Name: //div[@class="update_tags"]//a
+      Performers:
+        Name: $scene//div[@class="update-models"]//a | $scene//span[contains(text(), "Played by")]//a
+      Director:
+        selector: //span[contains(text(), "Director:")]/following-sibling::text()[1]
+      Studio: &netStudio
+        Name:
+          selector: //div[@class="title-updates-logo"]//a/@href
+          postProcess:
+            - replace:
+                - regex: /$
+                  with: ""
+            - map: *studioMap
+
+      Groups:
+        Name:
+          selector: //div[contains(@class, "series-img")]//img[contains(@alt, "series cover")]/@alt
+          postProcess:
+            - replace:
+                - regex: ^(.*) series cover$
+                  with: $1
+        URLs:
+          selector: //base/@href | //div[contains(@class, "series-content")]//a[contains(@href, "/series")]/@href
+          concat: __SEPARATOR__
+          postProcess:
+            - replace:
+                - regex: ^(?P<domain>https?://[^/]+/?)__SEPARATOR__/(?P<path>.*)$
+                  with: $domain$path
+        FrontImage:
+          selector: //div[contains(@class, "series-img")]//img[contains(@class, "img-fluid")]/@src
+          postProcess:
+            - replace:
+                - regex: dvd-1x
+                  with: dvd-4x
+  chapterSceneScraper:
+    common:
+      $scene: *sceneContainer
+    scene:
+      Title: *title
+      Details: *details
+      Date: *dateSubscraper
+      Code: *studioCode
+      Image: *image
+      URLs: *url
+      Studio: *studio
+      Groups:
+        Name: //span[contains(@class, "dvdTitleScene")]
+        URLs: //span[contains(@class, "dvdTitleScene")]//a/@href
+      Tags: *tags
+      Performers: *performers
+
+  movieScraper:
+    group:
+      Name: //h1[@class="modelbio-title"]
+      Synopsis: //div[@id="showmore-desc"]//p
+      Studio:
+        Name:
+          selector: //div[@class="siteName"]
+          postProcess:
+            - map: *studioMap
+      FrontImage:
+        selector: //div[@class="sidebar__inner"]//div[contains(@class, "item-model")]//picture/@data-iesrc
+        postProcess:
+          - replace:
+              - regex: dvd-.*?\.jpg
+                with: dvd-4x.jpg
+# Updated 12/1/2026
+# Why isn't this updating?
